@@ -38,6 +38,29 @@ def _no_data_log_check_on_a_w2k2_candidate(monkeypatch):
     monkeypatch.setattr("nmea2log.w2k2_download._check_data_logs", lambda session: None)
 
 
+@pytest.fixture(autouse=True)
+def _no_connection_to_the_outside_world(monkeypatch):
+    """A test that reaches a real host (weather, geocoding, a W2K-2, the upload) is slow, fails offline, and sends test
+    data to a service that has nothing to do with it. Connections to this machine stay possible; anything else fails
+    the test, which then has to pass the --no-weather/--no-marine/--no-geocode options or stub the call."""
+    import socket
+
+    real_connect = socket.socket.connect
+    refused: list = []
+
+    def guarded_connect(self, address):
+        host = address[0] if isinstance(address, tuple) else None
+        if isinstance(host, str) and host not in ("127.0.0.1", "::1", "localhost"):
+            refused.append(host)
+            raise ConnectionRefusedError(f"a test tried to connect to {host}")
+        return real_connect(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    yield
+    # The code under test may catch the refusal and carry on; the test still fails.
+    assert not refused, f"a test tried to connect to {sorted(set(refused))}; stub the call or switch the feature off"
+
+
 @pytest.fixture
 def log_lines():
     """Every line nmea2log.log.log() emits while the test runs (capsys can't see them: log()

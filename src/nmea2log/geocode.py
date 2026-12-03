@@ -9,7 +9,6 @@ use, consider running your own Nominatim instance or a paid geocoding service.
 from __future__ import annotations
 
 import json
-import math
 import sys
 import time
 import urllib.error
@@ -19,12 +18,12 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 from ._net import FailureBreaker, urlopen_ipv4_first
+from .geo import distance_m
 from .log import log
 
 _NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
 _OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 _MIN_INTERVAL_S = 1.0
-_EARTH_RADIUS_M = 6_371_000.0
 
 # How far to look for a named landmark (marina, islet, ...) before falling back to Nominatim's
 # own plain address match (village/town/...) -- shown outright within this radius (no "aan de
@@ -57,14 +56,6 @@ _PREFERRED_ADDRESS_KEYS = (
     "suburb",
     "quarter",
 )
-
-
-def _distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
-    dlambda = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlambda / 2) ** 2
-    return 2 * _EARTH_RADIUS_M * math.asin(math.sqrt(a))
 
 
 _LANDMARK_MAX_RETRIES = 2
@@ -220,7 +211,7 @@ def _nearby_landmark_name(lat: float, lon: float, user_agent: str) -> Tuple[Opti
             continue
         if not name or node_lat is None or node_lon is None:
             continue
-        distance = _distance_m(lat, lon, node_lat, node_lon)
+        distance = distance_m(lat, lon, node_lat, node_lon)
         if best is None or distance < best[1]:
             best = (name, distance, is_mooring)
 
@@ -361,7 +352,6 @@ class Geocoder:
         if self._nominatim_breaker.off:
             return f"Onbekend ({lat:.4f}, {lon:.4f})", False
         payload = None
-        last_exc: Optional[Exception] = None
         for attempt in range(_NOMINATIM_MAX_RETRIES + 1):
             if attempt:
                 time.sleep(2.0)
@@ -376,7 +366,6 @@ class Geocoder:
             # failure).
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 self._last_request = time.monotonic()
-                last_exc = exc
                 log(
                     f"[geocode] Nominatim lookup failed ({exc}) -- attempt "
                     f"{attempt + 1}/{_NOMINATIM_MAX_RETRIES + 1}",
@@ -499,5 +488,5 @@ def _describe_place(payload: dict, lat: float, lon: float) -> str:
         feature_lon = float(payload["lon"])
     except (KeyError, TypeError, ValueError):
         return name
-    distance = _distance_m(lat, lon, feature_lat, feature_lon)
+    distance = distance_m(lat, lon, feature_lat, feature_lon)
     return _with_distance_prefix(name, distance, payload.get("type") in _MOORING_TYPES)

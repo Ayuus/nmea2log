@@ -365,6 +365,7 @@ def test_main_prefers_rest_upload_over_sftp_when_both_are_configured(tmp_path, m
     exit_code = main(
         [
             "--ebl-dir", str(tmp_path), "-o", str(tmp_path / "logbook.csv"), "--no-geocode",
+            "--no-weather", "--no-marine",
             "--upload-rest", "--upload-rest-url", "https://example.org/wp-json/nmea2log/v1/logbook",
             "--upload-rest-user", "alice", "--upload-rest-app-password", "abcd efgh",
             "--upload", "--upload-host", "example.com", "--upload-user", "me",
@@ -472,7 +473,8 @@ def _run_with_one_trip(tmp_path: Path, monkeypatch, extra_args=()):
         "nmea2log.pipeline._iter_frames_for_path", lambda path, state: iter([])
     )
     output = tmp_path / "logbook.csv"
-    main(["--ebl-dir", str(tmp_path), "-o", str(output), "--no-geocode", "--no-sample-cache", *extra_args])
+    main(["--ebl-dir", str(tmp_path), "-o", str(output), "--no-geocode", "--no-weather", "--no-marine",
+          "--no-sample-cache", *extra_args])
     return output
 
 

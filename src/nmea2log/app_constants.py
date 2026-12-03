@@ -28,6 +28,7 @@ LOG_STRIP_HEIGHT = 150
 # Files in the app's folder.
 LOGBOOK_FILE_NAME = "logbook.html"
 SAMPLE_CACHE_FILE_NAME = "sample_cache.pkl"
+TRIP_CACHE_FILE_NAME = ".trip_cache.pkl"
 LOG_FILE_NAME = "nmea2log.log"
 EBL_DIR_NAME = "Actisense"
 

@@ -159,7 +159,7 @@ def run_pipeline(
             logfiles,
             args,
             sample_cache_path=Path(sample_cache_path),
-            trip_cache_path=output_dir / ".trip_cache.pkl",
+            trip_cache_path=output_dir / app_constants.TRIP_CACHE_FILE_NAME,
             geocoder=geocoder,
             should_cancel=should_cancel,
         )

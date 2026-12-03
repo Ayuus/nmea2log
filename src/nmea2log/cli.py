@@ -5,8 +5,9 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
+from .app_constants import TRIP_CACHE_FILE_NAME
 from .config import load_section
 from .geocode import Geocoder, NoGeocoder
 from .gpx_writer import write_gpx
@@ -145,10 +146,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--trip-cache-file",
         type=Path,
-        default=Path(".trip_cache.pkl"),
+        default=Path(TRIP_CACHE_FILE_NAME),
         help="Cache file for already-settled trips, so a normal run only has to decode and "
         "rebuild the recent window since the last known trip's departure instead of the whole "
-        "archive every time (default .trip_cache.pkl)",
+        f"archive every time (default {TRIP_CACHE_FILE_NAME})",
     )
     parser.add_argument(
         "--cache-file",

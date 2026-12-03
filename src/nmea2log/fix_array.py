@@ -498,10 +498,6 @@ class HumidityArray(_SortableSampleArray):
         self._time.append(to_epoch(sample.time))
         self._humidity_pct.append(sample.humidity_pct if sample.humidity_pct is not None else math.nan)
 
-    def humidity_at(self, i: int) -> Optional[float]:
-        humidity_pct = self._humidity_pct[i]
-        return None if math.isnan(humidity_pct) else humidity_pct
-
     def values_between(self, start: datetime, end: datetime) -> List[float]:
         """Same idea as OutsideTempArray.values_between, for humidity_pct."""
         lo = bisect.bisect_left(self._time, to_epoch(start))

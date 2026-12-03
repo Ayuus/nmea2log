@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import array
 import bisect
-import math
 import statistics
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -40,6 +39,7 @@ from .fix_array import (
     log_time_anomaly,
     to_epoch,
 )
+from . import geo
 from .geocode import NoGeocoder
 from .log import log
 from .model import (
@@ -60,7 +60,6 @@ from .model import (
 from .stretches import StretchLog, format_stretch_times
 
 _KNOT_IN_MS = 0.514444
-_EARTH_RADIUS_NM = 3440.065
 _MAX_INTEGRATION_GAP_H = 1.0  # larger gaps between engine samples indicate a log interruption
 _KELVIN_TO_CELSIUS = 273.15
 _PA_TO_BAR = 1e-5
@@ -339,14 +338,6 @@ class TripLeg:
     max_humidity_pct: Optional[float] = None
 
 
-def _haversine_nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
-    dlambda = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlambda / 2) ** 2
-    return 2 * _EARTH_RADIUS_NM * math.asin(math.sqrt(a))
-
-
 _MAX_PLAUSIBLE_SPEED_KN = 60.0  # generous margin above the fastest speed this app has ever
 # recorded (~22 kn) -- exists purely to catch corrupted position fixes, not to model anything
 # about the boat itself.
@@ -499,7 +490,7 @@ def _reject_gps_outliers_array(fixes: FixArray, sogs: Optional[SogArray] = None)
         while sog_idx < n_sogs and sogs.time_at(sog_idx) <= fix_time:
             current_sog_ms = sogs.sog_at(sog_idx)
             sog_idx += 1
-        distance_nm = _haversine_nm(fixes.lat_at(prev_i), fixes.lon_at(prev_i), fixes.lat_at(i), fixes.lon_at(i))
+        distance_nm = geo.distance_nm(fixes.lat_at(prev_i), fixes.lon_at(prev_i), fixes.lat_at(i), fixes.lon_at(i))
         if distance_nm / dt_hours > _MAX_PLAUSIBLE_SPEED_KN:
             implausible.add(fix_time, fix_time - session_start)
             continue
@@ -576,7 +567,6 @@ def _merge_nav_samples(
     last_wind_reference: Optional[int] = None
     last_stw: Optional[float] = None
     for i in range(len(fixes)):
-        fix_time = fixes.datetime_at(i)
         fix_epoch = fixes.time_at(i)
         while sog_idx < len(sogs) and sogs.time_at(sog_idx) <= fix_epoch:
             last_sog = sogs.sog_at(sog_idx)
@@ -671,7 +661,7 @@ def _spatial_spread_m(samples: NavSampleArray, group: Group) -> float:
     lat = total_lat / count
     lon = total_lon / count
     return max(
-        _haversine_nm(lat, lon, samples.lat_at(i), samples.lon_at(i)) * 1852.0
+        geo.distance_nm(lat, lon, samples.lat_at(i), samples.lon_at(i)) * 1852.0
         for start, end in group
         for i in range(start, end)
     )
@@ -750,7 +740,7 @@ def _settled_position(
             before_lon = sum(s.lon for s in before_restart) / len(before_restart)
             after_lat = sum(s.lat for s in after_restart) / len(after_restart)
             after_lon = sum(s.lon for s in after_restart) / len(after_restart)
-            moved_m = _haversine_nm(before_lat, before_lon, after_lat, after_lon) * 1852.0
+            moved_m = geo.distance_nm(before_lat, before_lon, after_lat, after_lon) * 1852.0
             if moved_m > lock_radius_m:
                 group = after_restart
     slow_enough = [s for s in group if s.sog_ms <= speed_threshold_ms / 2] or group
@@ -923,7 +913,7 @@ def _split_runs_on_gaps(
 
 def _trip_distance_nm(samples: NavSampleArray, group: Group) -> float:
     return sum(
-        _haversine_nm(samples.lat_at(i), samples.lon_at(i), samples.lat_at(j), samples.lon_at(j))
+        geo.distance_nm(samples.lat_at(i), samples.lon_at(i), samples.lat_at(j), samples.lon_at(j))
         for i, j in _group_index_pairs(group)
     )
 

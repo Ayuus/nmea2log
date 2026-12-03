@@ -20,7 +20,6 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple, TypeVar, Uni
 from .ebl_reader import iter_frames as iter_frames_ebl, restore_time_state, snapshot_time_state
 from .attitude_source import AttitudeSegments, SourceAttitude
 from .fix_array import (
-    AttitudeArray,
     BatteryArray,
     DepthArray,
     EngineArray,
